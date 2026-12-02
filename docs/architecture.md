@@ -1,59 +1,74 @@
 # Architektura: MOB-027 ChorePlanner
 
-Stan na laboratorium 2: dodawanie, lista i szczegóły obowiązków. Wykonania istnieją w modelu danych i w bazie, ich obsługa w UI powstanie w laboratorium 3.
+Stan na laboratorium 3: pełny CRUD wykonań (encja główna karty), tworzenie, odczyt, edycja i usuwanie obowiązków z blokadą usuwania przy istniejących wykonaniach, reguły BR-01..BR-04, wyszukiwanie, filtrowanie i sortowanie. Testy automatyczne i CI powstaną w laboratorium 4.
 
 ## 1. Struktura projektu
 
 ```text
 src/
-├── app/                      ekrany i routing (Expo Router, routing oparty na plikach)
-│   ├── _layout.tsx           stos nawigacji, podłączenie bazy (SQLiteProvider)
-│   ├── index.tsx             lista obowiązków
-│   └── chores/
-│       ├── new.tsx           formularz dodawania obowiązku
-│       └── [id].tsx          szczegóły obowiązku
-├── components/               komponenty UI wielokrotnego użytku
-│   ├── ChoreListItem.tsx
-│   ├── PrimaryButton.tsx
-│   ├── StateMessage.tsx      pusta lista, błąd, brak rekordu
-│   ├── TextField.tsx         pole formularza z etykietą i błędem
-│   └── theme.ts              kolory, odstępy, rozmiary tekstu
-├── features/chores/          logika domenowa obowiązków, bez UI
-│   ├── types.ts              typ Chore
-│   ├── validation.ts         walidacja danych formularza
-│   ├── saveChore.ts          przypadek użycia: walidacja, UUID, zapis
-│   ├── useChores.ts          hooki odczytu: lista i jeden rekord
-│   └── format.ts             formatowanie interwału
-└── lib/                      dostęp do danych
-    ├── db.ts                 nazwa bazy, migracja schematu
-    ├── choreRepository.ts    operacje SQL na tabeli chores
-    └── useFocusQuery.ts      odczyt z bazy przy wejściu na ekran
+├── app/                          ekrany i routing (Expo Router, routing oparty na plikach)
+│   ├── _layout.tsx               stos nawigacji, podłączenie bazy (SQLiteProvider)
+│   ├── index.tsx                 lista obowiązków: wyszukiwanie, sortowanie, termin
+│   ├── chores/
+│   │   ├── form.tsx              dodawanie i edycja obowiązku (?id=...)
+│   │   └── [id].tsx              szczegóły, historia wykonań, termin, usuwanie
+│   └── completions/
+│       ├── index.tsx             lista wykonań: filtr po obowiązku i okresie, sortowanie
+│       ├── form.tsx              dodawanie (?choreId=...) i edycja (?id=...) wykonania
+│       └── [id].tsx              szczegóły wykonania, usuwanie
+├── components/                   komponenty UI wielokrotnego użytku
+│   ├── ChoreListItem.tsx         wiersze list: ChoreListItem, CompletionListItem
+│   ├── PrimaryButton.tsx         przycisk, warianty: primary, secondary, danger
+│   ├── StateMessage.tsx          stany ekranu: StateMessage, LoadingView, Notice, DetailRow
+│   ├── TextField.tsx             pola formularzy: TextField, DateTimeField, ChipGroup
+│   └── theme.ts                  kolory, odstępy, rozmiary tekstu
+├── features/                     logika domenowa, bez UI i bez SQL
+│   ├── dates.ts                  dzień lokalny, dodawanie dni, formatowanie dat
+│   ├── chores/
+│   │   ├── types.ts              Chore, ChoreSummary
+│   │   ├── validation.ts         walidacja formularza obowiązku
+│   │   ├── rules.ts              termin kolejnego wykonania (BR-02), wyszukiwanie i sortowanie
+│   │   ├── saveChore.ts          saveChore (dodawanie/edycja), deleteChore (blokada BR-04)
+│   │   ├── useChores.ts          hooki odczytu
+│   │   └── format.ts             formatowanie interwału
+│   └── completions/
+│       ├── types.ts              Completion, CompletionWithChore, zapytanie listy
+│       ├── rules.ts              walidacja, konflikty BR-01, wartości startowe formularza
+│       ├── saveCompletion.ts     saveCompletion (dodawanie/edycja), deleteCompletion
+│       └── useCompletions.ts     hooki odczytu, opcje filtrów
+└── lib/                          dostęp do danych i infrastruktura
+    ├── db.ts                     nazwa bazy, migracja schematu
+    ├── choreRepository.ts        SQL na tabeli chores
+    ├── completionRepository.ts   SQL na tabeli completions
+    └── useFocusQuery.ts          odczyt z bazy przy wejściu na ekran, komunikat po operacji (setFlash)
 ```
+
+Liczbę plików ograniczyłem świadomie: formularz dodawania i edycji to jeden ekran z parametrem `id`, a drobne komponenty i funkcje są zgrupowane według roli (pola formularzy, stany ekranu, reguły jednej encji).
 
 ## 2. Warstwy i kierunek zależności
 
 ```mermaid
 flowchart TD
     UI["Ekrany i komponenty<br/>src/app, src/components"]
-    Logic["Logika domenowa<br/>src/features/chores"]
-    Repo["Repozytorium<br/>src/lib/choreRepository.ts"]
+    Logic["Logika domenowa<br/>src/features"]
+    Repo["Repozytoria<br/>choreRepository, completionRepository"]
     DB[("SQLite<br/>chore-planner.db")]
 
-    UI -->|"saveChore(), useChores(), useChore()"| Logic
-    Logic -->|"insert, getAll, getById"| Repo
+    UI -->|"saveChore, deleteChore, saveCompletion,<br/>deleteCompletion, hooki odczytu"| Logic
+    Logic -->|"insert, update, remove, list,<br/>findIntersecting, countByChore"| Repo
     Repo -->|"zapytania SQL z parametrami"| DB
     DB -.->|"wiersze"| Repo
-    Repo -.->|"obiekty Chore"| Logic
-    Logic -.->|"wynik lub błędy walidacji"| UI
+    Repo -.->|"obiekty Chore / Completion"| Logic
+    Logic -.->|"wynik, błędy walidacji, komunikat"| UI
 ```
 
 | Warstwa | Odpowiedzialność | Czego nie robi |
 | --- | --- | --- |
-| UI (`src/app`, `src/components`) | Wyświetla dane i stany (wczytywanie, pusta lista, błąd), zbiera dane od użytkownika, nawiguje | Nie sprawdza reguł biznesowych, nie wykonuje SQL |
-| Logika (`src/features/chores`) | Walidacja, nadanie UUID, decyzja o zapisie, zamiana błędu technicznego na komunikat | Nie zna wyglądu ekranu ani składni SQL |
-| Dostęp do danych (`src/lib`) | Schemat bazy, migracje, zapytania, mapowanie kolumn `snake_case` na pola `camelCase` | Nie waliduje danych biznesowych |
+| UI (`src/app`, `src/components`) | Wyświetla dane i stany (wczytywanie, pusta lista, błąd, sukces), zbiera dane, pyta o potwierdzenie usunięcia, nawiguje | Nie sprawdza reguł biznesowych, nie wykonuje SQL |
+| Logika (`src/features`) | Walidacja, reguły BR-01..BR-04, termin kolejnego wykonania, wyszukiwanie i sortowanie obowiązków, nadanie UUID, zamiana błędu technicznego na komunikat | Nie zna wyglądu ekranu ani składni SQL |
+| Dostęp do danych (`src/lib`) | Schemat i migracje, zapytania, filtr i sortowanie wykonań w SQL, mapowanie `snake_case` na `camelCase` | Nie decyduje, czy dane są poprawne biznesowo |
 
-Ekrany nie importują repozytorium bezpośrednio do zapisu. Dzięki temu walidację (`validateChoreInput`) można testować jako zwykłą funkcję, bez emulatora i bez bazy (testy automatyczne w laboratorium 4).
+Reguły, które nie potrzebują bazy, są czystymi funkcjami: `validateChoreInput`, `validateCompletionInput`, `findCompletionConflicts`, `nextDueDate`, `filterAndSortChores`. Dzięki temu w laboratorium 4 można je testować w Jest bez emulatora.
 
 ## 3. Model danych
 
@@ -69,8 +84,8 @@ erDiagram
         uuid id PK
         uuid choreId FK "istniejący obowiązek"
         datetime startAt "wymagane, ISO 8601 UTC"
-        datetime endAt "wymagane, > startAt"
-        string notes "opcjonalne"
+        datetime endAt "wymagane, > startAt, nie w przyszłości"
+        string notes "opcjonalne, max 500 znaków"
     }
 ```
 
@@ -81,9 +96,11 @@ erDiagram
 | Chore | `intervalDays` | `number` | `interval_days INTEGER` | Tak | Co ile dni powtarzać obowiązek |
 | Completion | `id` | `string` (UUID) | `id TEXT PRIMARY KEY` | Tak | Lokalny identyfikator |
 | Completion | `choreId` | `string` (UUID) | `chore_id TEXT` | Tak | Klucz obcy do `chores.id` |
-| Completion | `startAt` | `string` (ISO UTC) | `start_at TEXT` | Tak | Początek wykonania |
+| Completion | `startAt` | `string` (ISO UTC) | `start_at TEXT` | Tak | Początek wykonania; jego lokalny dzień to „data” z karty |
 | Completion | `endAt` | `string` (ISO UTC) | `end_at TEXT` | Tak | Koniec wykonania |
 | Completion | `notes` | `string \| undefined` | `notes TEXT` | Nie | Uwagi |
+
+Pola wyliczane (nie są zapisywane w bazie): termin kolejnego wykonania obowiązku = lokalny dzień najpóźniejszego `startAt` + `intervalDays` (BR-02).
 
 **Relacja:** Chore (1) do (N) Completion.
 
@@ -96,17 +113,28 @@ erDiagram
    - `REFERENCES chores (id) ON DELETE RESTRICT`: wykonanie musi wskazywać istniejący obowiązek, a obowiązku z wykonaniami nie da się usunąć (BR-04);
    - `CHECK (end_at > start_at)`: koniec wykonania po początku.
 
+Reguła „jedno wykonanie obowiązku na dzień” i reguła nienakładania się są sprawdzane tylko w logice: „dzień” zależy od strefy czasowej urządzenia, a daty w bazie są w UTC, więc nie da się ich wyrazić prostym `UNIQUE` ani `CHECK`.
+
 Klucze obce SQLite są domyślnie wyłączone i działają dla jednego połączenia, dlatego `PRAGMA foreign_keys = ON` jest wykonywane przy każdym otwarciu bazy.
 
-**Odstępstwo od karty MOB-027.** Karta definiuje wykonanie z polem `data: date`. W projekcie wykonanie ma `startAt` i `endAt` z godziną, żeby egzekwować regułę, że wykonania nie mogą się nakładać w czasie (przedziały półotwarte `[startAt, endAt)`). Do zgłoszenia prowadzącemu.
+### Interpretacja karty MOB-027 (BR-01)
+
+Karta definiuje wykonanie z polem `data: date` i regułą „nie można dodać dwóch wykonań w tej samej dacie”. Projekt przechowuje `startAt` i `endAt`, a regułę BR-01 realizuje dwuczęściowo:
+
+| Reguła | Zakres | Komunikat |
+| --- | --- | --- |
+| BR-01 z karty | Dwa wykonania **tego samego obowiązku** nie mogą zaczynać się w tym samym dniu lokalnym | „„Odkurzanie” ma już wykonanie w tym dniu (02.12.2026, 08:00–08:45).” |
+| Rozszerzenie projektu | Żadne dwa wykonania nie mogą się nakładać w czasie, przedziały półotwarte `[startAt, endAt)` | „To wykonanie nakłada się na: Odkurzanie (02.12.2026, 08:00–08:45).” |
+
+Przy edycji edytowany rekord jest pomijany przy sprawdzaniu konfliktów. Interpretację należy potwierdzić z prowadzącym.
 
 ## 4. Przechowywanie danych
 
 - Biblioteka `expo-sqlite`: jeden plik bazy `chore-planner.db` w katalogu aplikacji. Dane zostają po zamknięciu i ponownym uruchomieniu aplikacji.
 - `SQLiteProvider` w `_layout.tsx` otwiera bazę i przed wyświetleniem ekranów wywołuje `migrateDbIfNeeded`.
-- Wersja schematu jest zapisana w `PRAGMA user_version`. Migracja tworzy tabele tylko dla wersji 0; kolejne zmiany schematu dostaną kolejne numery wersji.
-- Daty są zapisywane jako tekst ISO 8601 w UTC (np. `2026-11-18T07:00:00.000Z`). W tym formacie porównanie tekstów odpowiada porównaniu czasu, więc baza może sortować i sprawdzać kolejność dat. W UI daty będą pokazywane w czasie lokalnym.
-- Wartości trafiają do zapytań wyłącznie przez parametry `?`, nie przez sklejanie tekstu (ochrona przed SQL injection).
+- Wersja schematu jest zapisana w `PRAGMA user_version`. Schemat z laboratorium 2 (wersja 1) obejmował już obie tabele, więc laboratorium 3 nie wymagało migracji.
+- Daty są zapisywane jako tekst ISO 8601 w UTC wyłącznie przez `Date.toISOString()`. W tym formacie porównanie tekstów odpowiada porównaniu czasu, więc baza może sortować i filtrować po dacie. W UI daty są pokazywane w czasie lokalnym (`src/features/dates.ts`).
+- Wartości trafiają do zapytań wyłącznie przez parametry `?`. Kierunek sortowania (`ASC`/`DESC`) jest wybierany z zamkniętego zbioru wartości w kodzie, nigdy z tekstu użytkownika.
 
 ## 5. Nawigacja
 
@@ -114,18 +142,31 @@ Expo Router, jeden stos ekranów. Trasy wynikają z plików w `src/app`.
 
 ```mermaid
 flowchart LR
-    List["/<br/>Lista obowiązków"]
-    New["/chores/new<br/>Nowy obowiązek"]
-    Details["/chores/[id]<br/>Szczegóły"]
+    CL["/<br/>Obowiązki"]
+    PL["/completions<br/>Wykonania"]
+    CF["/chores/form<br/>dodawanie / edycja (?id)"]
+    CD["/chores/[id]<br/>szczegóły"]
+    PF["/completions/form<br/>dodawanie (?choreId) / edycja (?id)"]
+    PD["/completions/[id]<br/>szczegóły"]
 
-    List -->|"Dodaj obowiązek"| New
-    List -->|"stuknięcie w obowiązek"| Details
-    New -->|"Zapisz (replace)"| Details
-    Details -->|"wstecz"| List
+    CL -->|"Wykonania"| PL
+    CL -->|"Dodaj obowiązek"| CF
+    CL -->|"stuknięcie"| CD
+    CF -->|"Zapisz nowy (replace)"| CD
+    CD -->|"Edytuj, Zapisz (back)"| CF
+    CD -->|"Dodaj wykonanie"| PF
+    CD -->|"historia"| PD
+    CD -->|"Usuń (dismissTo /)"| CL
+    PL -->|"Dodaj wykonanie"| PF
+    PL -->|"stuknięcie"| PD
+    PF -->|"Zapisz nowe (replace)"| PD
+    PD -->|"Edytuj, Zapisz (back)"| PF
+    PD -->|"Pokaż obowiązek"| CD
+    PD -->|"Usuń (back)"| PL
 ```
 
-- Do szczegółów przekazywany jest tylko `id`; ekran sam odczytuje rekord z bazy, więc nie pokaże nieaktualnej kopii danych.
-- Po zapisie formularz jest zastępowany ekranem szczegółów (`router.replace`). Przycisk „wstecz” prowadzi wtedy do listy, a nie do wypełnionego formularza.
+- Do szczegółów i edycji przekazywany jest tylko `id`; ekran sam odczytuje rekord z bazy, więc nie pokaże nieaktualnej kopii danych.
+- Po dodaniu formularz jest zastępowany ekranem szczegółów (`router.replace`), więc „wstecz” nie wraca do wypełnionego formularza. Po edycji formularz się zamyka (`router.back`).
 
 ## 6. Zarządzanie stanem i przepływ danych
 
@@ -133,35 +174,49 @@ Bez biblioteki globalnego stanu. Rodzaje stanu:
 
 | Rodzaj | Gdzie | Przykład |
 | --- | --- | --- |
-| Stan formularza | `useState` w `chores/new.tsx` | wpisana nazwa, błędy pól, trwający zapis |
+| Stan formularza | `useState` w `ChoreForm` (`chores/form.tsx`), `CompletionForm` (`completions/form.tsx`) | wpisana nazwa, wybrany dzień i godziny, błędy pól, trwający zapis |
+| Stan widoku listy | `useState` w ekranach list | fraza wyszukiwania, wybrany filtr i sortowanie |
 | Stan odczytu | `useFocusQuery` | `loading`, `ready` z danymi, `error` |
-| Dane trwałe | SQLite | rekordy obowiązków |
+| Komunikat po operacji | `setFlash` / `useFlashMessage` w `lib/useFocusQuery.ts` | „Zapisano wykonanie.”, „Usunięto obowiązek …” |
+| Dane trwałe | SQLite | obowiązki i wykonania |
 
-Jedynym źródłem prawdy jest baza. `useFocusQuery` pobiera dane przy każdym wejściu na ekran (`useFocusEffect`), więc lista po powrocie z formularza pokazuje nowy rekord bez przekazywania danych między ekranami.
+Jedynym źródłem prawdy jest baza. `useFocusQuery` pobiera dane przy każdym wejściu na ekran (`useFocusEffect`) oraz przy zmianie filtra, więc po powrocie z formularza lista i szczegóły pokazują aktualne dane bez przekazywania ich między ekranami. Termin kolejnego wykonania jest liczony przy odczycie, więc zmiana interwału albo usunięcie wykonania od razu zmienia termin.
+
+`setFlash` przechowuje jeden komunikat w pamięci: ekran po udanej operacji ustawia go przed nawigacją, a ekran docelowy odbiera go przy wejściu i chowa po wyjściu.
 
 ## 7. Obsługa błędów
 
 | Sytuacja | Zachowanie |
 | --- | --- |
 | Błędne dane w formularzu | Komunikat pod polem, czerwona ramka; zapis nie jest wykonywany |
+| Naruszenie BR-01 (ten sam dzień, nakładanie się) | Komunikat pod polem daty lub godziny z nazwą i czasem kolidującego wykonania |
+| Obowiązek usunięty w trakcie wypełniania formularza wykonania | „Wybrany obowiązek już nie istnieje.” pod wyborem obowiązku |
 | Błąd zapisu w bazie | Komunikat nad przyciskiem, wpisane dane zostają, szczegóły techniczne w konsoli |
+| Usunięcie obowiązku z wykonaniami | Po potwierdzeniu: „Nie można usunąć obowiązku, bo ma 3 wykonania. Usuń najpierw wykonania.”; obowiązek zostaje |
 | Błąd odczytu listy lub szczegółów | Komunikat i przycisk „Spróbuj ponownie” |
-| Pusta lista | „Nie masz jeszcze żadnych obowiązków.” i przycisk „Dodaj obowiązek” |
-| Nieistniejący rekord | „Nie znaleziono obowiązku.” i przycisk „Wróć do listy” |
+| Pusta lista | Komunikat i przycisk dodawania; osobny komunikat, gdy brak wyników wyszukiwania lub filtra |
+| Nieistniejący rekord | „Nie znaleziono …” i przycisk „Wróć do listy” |
 
 ## 8. Decyzje projektowe
 
 | Decyzja | Wybrane rozwiązanie | Alternatywa | Uzasadnienie |
 | --- | --- | --- | --- |
 | Zarządzanie stanem | Hooki React + odczyt z bazy przy fokusie ekranu | Zustand, React Context | Jeden użytkownik i kilka ekranów; baza jako jedyne źródło prawdy eliminuje synchronizację kopii danych; brak dodatkowej zależności |
-| Przechowywanie danych | `expo-sqlite` | AsyncStorage (klucz-wartość) | Relacja 1:N z kluczem obcym, warunki `CHECK`, zapytania z sortowaniem i filtrowaniem potrzebne w lab 3; moduł Expo SDK działa w Expo Go |
-| Nawigacja | Expo Router (stos) | React Navigation konfigurowane ręcznie | Część szablonu Expo, trasy wynikają z plików, parametry trasy (`[id]`) bez dodatkowej konfiguracji |
-| Separacja logiki od UI | Warstwy: `app` / `features` / `lib` | Logika i SQL w komponentach ekranów | Reguły testowalne bez UI, jedna implementacja reguły dla wielu ekranów, możliwa wymiana źródła danych |
-| Identyfikatory | `randomUUID()` z `expo-crypto` | Własny generator na `Math.random()`, autoinkrementacja SQLite | Karta wymaga lokalnych UUID; kryptograficzny generator systemu |
-| Format dat | Tekst ISO 8601 w UTC | Liczba milisekund (epoch) | Czytelny podgląd bazy, poprawne porównania tekstowe, odporność na zmianę czasu |
+| Przechowywanie danych | `expo-sqlite` | AsyncStorage (klucz-wartość) | Relacja 1:N z kluczem obcym, warunki `CHECK`, filtrowanie i sortowanie w zapytaniu; moduł Expo SDK działa w Expo Go |
+| Nawigacja | Expo Router: jeden stos, lista wykonań otwierana z listy obowiązków | Dolne zakładki Obowiązki / Wykonania | Mniej plików i konfiguracji (brak grupy `(tabs)` i ikon); kosztem jest jedno stuknięcie więcej do listy wykonań |
+| Separacja logiki od UI | Warstwy: `app` / `features` / `lib` | Logika i SQL w komponentach ekranów | Reguły testowalne bez UI, jedna implementacja reguły dla dodawania i edycji |
+| Wspólne formularze | Jeden ekran `form.tsx` na encję; edycję wyróżnia parametr `id` | Osobne trasy `new` i `[id]/edit` | Jedna walidacja, jeden wygląd i mniej plików; logika dostaje `id` albo `null` |
+| Wyszukiwanie i sortowanie obowiązków | W logice (`filterAndSortChores`) | `LIKE` i `ORDER BY` w SQL | Termin jest wyliczany w aplikacji; `LIKE` w SQLite nie ignoruje wielkości polskich liter |
+| Filtrowanie wykonań | W SQL (`WHERE`, `ORDER BY start_at`) | W logice | Wykonań będzie najwięcej; filtr po kluczu obcym i dacie korzysta z indeksów |
+| Wybór daty i godziny | `@react-native-community/datetimepicker` | Pola tekstowe `RRRR-MM-DD`, `GG:MM` | Natywny picker bez błędów formatu; biblioteka w Expo SDK, działa w Expo Go |
+| Komunikaty po operacji | `setFlash` (komunikat w pamięci) | Parametr trasy `created=1` (lab 2), biblioteka toastów | Działa także przy `router.back()`, bez dodatkowej zależności |
+| Identyfikatory | `randomUUID()` z `expo-crypto` | Autoinkrementacja SQLite | Karta wymaga lokalnych UUID |
+| Format dat | Tekst ISO 8601 w UTC | Liczba milisekund (epoch) | Czytelny podgląd bazy, poprawne porównania tekstowe |
 
 **Ograniczenia decyzji:**
 
-- Odczyt przy każdym wejściu na ekran wykonuje zapytanie nawet wtedy, gdy dane się nie zmieniły. Dla kilkudziesięciu rekordów jednego użytkownika koszt jest pomijalny; przy dużych zbiorach potrzebne byłoby buforowanie.
+- Odczyt przy każdym wejściu na ekran wykonuje zapytanie nawet wtedy, gdy dane się nie zmieniły. Dla kilkudziesięciu rekordów jednego użytkownika koszt jest pomijalny.
+- Wykonanie mieści się w jednym dniu: formularz ma jedną datę i dwie godziny, więc nie da się zapisać wykonania przechodzącego przez północ.
+- Reguła „jeden dzień” zależy od strefy czasowej urządzenia. Po zmianie strefy wykonania mogą „przesunąć się” na inny dzień.
+- Sprawdzenie konfliktów i zapis to dwa osobne zapytania. Przy jednym użytkowniku i jednym ekranie naraz nie prowadzi to do konfliktu, ale przy synchronizacji wielu urządzeń wymagałoby transakcji.
 - Brak biblioteki UI: komponenty są pisane od zera, co wymaga samodzielnego pilnowania dostępności i spójności wyglądu (`theme.ts`).
-- Porównywanie dat jako tekstu działa tylko wtedy, gdy wszystkie daty mają identyczny format; zapis dat musi przechodzić przez jedną funkcję formatującą.
