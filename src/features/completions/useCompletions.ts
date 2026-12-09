@@ -19,7 +19,6 @@ export const COMPLETION_SORT_OPTIONS: { value: CompletionSort; label: string }[]
   { value: 'oldest', label: 'Najstarsze' },
 ];
 
-/** Początek okresu filtra: „ostatnie 7 dni” to dziś i 6 poprzednich dni kalendarzowych. */
 export function periodStart(period: CompletionPeriod, today: Date): string | undefined {
   if (period === 'all') return undefined;
   const days = period === '7d' ? 7 : 30;

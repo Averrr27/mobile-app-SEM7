@@ -29,7 +29,6 @@ export default function CompletionListScreen() {
 
   const chores = useChores();
   const choreList = chores.state.status === 'ready' ? chores.state.data : [];
-  // Filtr wskazujący obowiązek, którego już nie ma, traktujemy jak „Wszystkie”.
   const activeChoreId =
     choreFilter !== ALL && choreList.some((c) => c.id === choreFilter) ? choreFilter : undefined;
   const completions = useCompletions(activeChoreId, period, sort);

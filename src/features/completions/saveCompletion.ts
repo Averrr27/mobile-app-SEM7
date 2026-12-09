@@ -18,11 +18,6 @@ export type SaveCompletionResult =
   | { ok: true; completion: Completion }
   | { ok: false; errors: CompletionErrors; formError?: string };
 
-/**
- * Tworzy wykonanie (id === null) albo aktualizuje istniejące.
- * Kolejność: walidacja pól → istnienie obowiązku (BR-04) → konflikty z innymi
- * wykonaniami (BR-01) → zapis. Przy edycji edytowany rekord nie jest liczony jako konflikt.
- */
 export async function saveCompletion(
   db: SQLiteDatabase,
   input: CompletionInput,
@@ -82,10 +77,6 @@ export async function saveCompletion(
 
 export type DeleteCompletionResult = { ok: true } | { ok: false; message: string };
 
-/**
- * Wykonanie nie ma rekordów zależnych. Termin obowiązku nie jest zapisany w bazie,
- * tylko wyliczany przy odczycie, więc po usunięciu sam wraca do poprzedniego wykonania.
- */
 export async function deleteCompletion(
   db: SQLiteDatabase,
   id: string,

@@ -11,12 +11,10 @@ async function getChoreSummaries(db: SQLiteDatabase): Promise<ChoreSummary[]> {
   return chores.map(toChoreSummary);
 }
 
-/** Lista obowiązków z wyliczonym terminem kolejnego wykonania. */
 export function useChoreSummaries() {
   return useFocusQuery(getChoreSummaries);
 }
 
-/** Obowiązki do wyboru w formularzu i filtrze wykonań (posortowane po nazwie). */
 export function useChores() {
   return useFocusQuery(choreRepository.getAll);
 }

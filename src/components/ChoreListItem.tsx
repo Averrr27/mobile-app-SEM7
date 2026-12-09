@@ -38,7 +38,6 @@ export function ChoreListItem({ chore, today, onPress }: ChoreProps) {
 type CompletionProps = {
   completion: CompletionWithChore;
   onPress: () => void;
-  /** Na ekranie szczegółów obowiązku nazwa jest już widoczna, więc tytułem jest data. */
   showChoreName?: boolean;
 };
 

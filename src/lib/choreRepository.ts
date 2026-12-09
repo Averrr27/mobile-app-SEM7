@@ -51,7 +51,6 @@ async function getAll(db: SQLiteDatabase): Promise<Chore[]> {
   return rows.map(toChore);
 }
 
-/** Obowiązki z datą rozpoczęcia ostatniego wykonania (null, jeśli brak wykonań). */
 async function getAllWithLastCompletion(db: SQLiteDatabase): Promise<ChoreWithLastCompletion[]> {
   const rows = await db.getAllAsync<ChoreWithLastCompletionRow>(
     `SELECT c.id, c.name, c.interval_days, MAX(p.start_at) AS last_start_at

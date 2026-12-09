@@ -64,10 +64,6 @@ async function getById(db: SQLiteDatabase, id: string): Promise<CompletionWithCh
   return row ? toCompletion(row) : null;
 }
 
-/**
- * Lista wykonań z opcjonalnym filtrem po obowiązku i dacie początku.
- * Kierunek sortowania pochodzi z zamkniętego zbioru wartości, nigdy z tekstu użytkownika.
- */
 async function list(db: SQLiteDatabase, query: CompletionListQuery): Promise<CompletionWithChore[]> {
   const conditions: string[] = [];
   const params: string[] = [];
@@ -96,10 +92,6 @@ async function countByChore(db: SQLiteDatabase, choreId: string): Promise<number
   return row?.count ?? 0;
 }
 
-/**
- * Wykonania, których przedział [start_at, end_at) przecina przedział [from, to),
- * z pominięciem rekordu excludeId (edytowanego). Decyzję o konflikcie podejmuje logika.
- */
 async function findIntersecting(
   db: SQLiteDatabase,
   from: string,

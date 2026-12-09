@@ -7,9 +7,6 @@ import {
 } from '../dates';
 import type { Completion, CompletionWithChore } from './types';
 
-// ---------- Walidacja pól (MOB-027-FR-08, BR-03) ----------
-
-/** Dane formularza: dzień i godziny wybierane osobno, uwagi jako tekst. */
 export type CompletionInput = {
   choreId: string | null;
   date: Date;
@@ -38,7 +35,6 @@ export type CompletionValidationResult =
 
 export const NOTES_MAX_LENGTH = 500;
 
-/** Walidacja bez dostępu do bazy. `now` jest parametrem, żeby wynik był deterministyczny w testach. */
 export function validateCompletionInput(
   input: CompletionInput,
   now: Date,
@@ -80,9 +76,6 @@ export function validateCompletionInput(
   };
 }
 
-// ---------- MOB-027-BR-01: konflikty z innymi wykonaniami ----------
-
-/** Przedziały półotwarte [start, end): koniec jednego może być początkiem drugiego. */
 export function intervalsOverlap(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean {
   return aStart.getTime() < bEnd.getTime() && bStart.getTime() < aEnd.getTime();
 }
@@ -94,13 +87,10 @@ export type CompletionCandidate = {
 };
 
 export type CompletionConflicts = {
-  /** BR-01 z karty: wykonanie tego samego obowiązku w tym samym dniu. */
   sameDay?: CompletionWithChore;
-  /** Rozszerzenie BR-01 w projekcie: wykonanie nakładające się w czasie. */
   overlap?: CompletionWithChore;
 };
 
-/** Edytowany rekord musi być już pominięty w `others`. */
 export function findCompletionConflicts(
   candidate: CompletionCandidate,
   others: CompletionWithChore[],
@@ -134,11 +124,8 @@ export function overlapMessage(other: CompletionWithChore): string {
   return `To wykonanie nakłada się na: ${other.choreName} (${formatRange(other.startAt, other.endAt)}).`;
 }
 
-// ---------- Wartości startowe formularza ----------
-
 const DEFAULT_DURATION_MS = 30 * 60 * 1000;
 
-/** Nowe wykonanie: dziś, koniec teraz (pełna minuta), początek 30 minut wcześniej, nie przed północą. */
 export function defaultCompletionInput(now: Date, choreId: string | null): CompletionInput {
   const end = new Date(now);
   end.setSeconds(0, 0);
@@ -147,7 +134,6 @@ export function defaultCompletionInput(now: Date, choreId: string | null): Compl
   return { choreId, date: dayStart, startTime: start, endTime: end, notes: '' };
 }
 
-/** Wartości formularza edycji na podstawie zapisanego wykonania. */
 export function completionToInput(completion: Completion): CompletionInput {
   const start = new Date(completion.startAt);
   return {

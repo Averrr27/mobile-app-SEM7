@@ -10,7 +10,6 @@ type Props = {
   tone?: 'neutral' | 'error';
 };
 
-/** Stan całego ekranu: pusta lista, brak wyników, błąd odczytu, brak rekordu. */
 export function StateMessage({ message, actionLabel, onAction, tone = 'neutral' }: Props) {
   return (
     <View style={styles.container}>
@@ -33,7 +32,6 @@ export function LoadingView() {
   );
 }
 
-/** Komunikat po operacji: „Zapisano…”, „Usunięto…” albo błąd operacji. */
 export function Notice({ message, tone = 'success' }: { message: string; tone?: 'success' | 'error' }) {
   return (
     <Text
@@ -46,7 +44,6 @@ export function Notice({ message, tone = 'success' }: { message: string; tone?: 
   );
 }
 
-/** Para etykieta–wartość na ekranach szczegółów. */
 export function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>

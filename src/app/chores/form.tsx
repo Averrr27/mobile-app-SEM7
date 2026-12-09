@@ -12,7 +12,6 @@ import { useChore } from '../../features/chores/useChores';
 import type { ChoreErrors, ChoreInput } from '../../features/chores/validation';
 import { setFlash } from '../../lib/useFocusQuery';
 
-/** Wspólny ekran dodawania (/chores/form) i edycji (/chores/form?id=...) obowiązku. */
 export default function ChoreFormScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();

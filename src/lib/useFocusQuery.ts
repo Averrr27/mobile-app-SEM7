@@ -7,7 +7,6 @@ export type QueryState<T> =
   | { status: 'ready'; data: T }
   | { status: 'error' };
 
-/** Odczyt z bazy przy każdym wejściu na ekran i przy zmianie zapytania (np. filtra). */
 export function useFocusQuery<T>(query: (db: SQLiteDatabase) => Promise<T>) {
   const db = useSQLiteContext();
   const [state, setState] = useState<QueryState<T>>({ status: 'loading' });
@@ -37,17 +36,12 @@ export function useFocusQuery<T>(query: (db: SQLiteDatabase) => Promise<T>) {
   return { state, retry };
 }
 
-/**
- * Jednorazowy komunikat po operacji (zapis, usunięcie), pokazywany na ekranie,
- * na który aplikacja wraca. Stan chwilowy UI: nie jest zapisywany w bazie.
- */
 let pendingFlash: string | undefined;
 
 export function setFlash(message: string): void {
   pendingFlash = message;
 }
 
-/** Odbiera komunikat przy wejściu na ekran i chowa go po opuszczeniu ekranu. */
 export function useFlashMessage(): string | undefined {
   const [message, setMessage] = useState<string>();
 

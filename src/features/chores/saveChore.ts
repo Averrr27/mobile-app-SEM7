@@ -10,11 +10,6 @@ export type SaveChoreResult =
   | { ok: true; chore: Chore }
   | { ok: false; errors: ChoreErrors; formError?: string };
 
-/**
- * Tworzy obowiązek (id === null) albo aktualizuje istniejący (id podane).
- * Przy edycji identyfikator pochodzi z trasy, a nie z formularza, więc zapis nie może
- * utworzyć duplikatu: UPDATE dotyczy dokładnie jednego wiersza albo żadnego.
- */
 export async function saveChore(
   db: SQLiteDatabase,
   input: ChoreInput,
@@ -58,11 +53,6 @@ function completionsLabel(count: number): string {
   return `${count} wykonań`;
 }
 
-/**
- * MOB-027-BR-04: obowiązku z wykonaniami nie można usunąć.
- * Logika sprawdza to przed DELETE i zwraca czytelny komunikat; klucz obcy
- * z ON DELETE RESTRICT w bazie jest drugim zabezpieczeniem.
- */
 export async function deleteChore(db: SQLiteDatabase, id: string): Promise<DeleteChoreResult> {
   try {
     const count = await completionRepository.countByChore(db, id);

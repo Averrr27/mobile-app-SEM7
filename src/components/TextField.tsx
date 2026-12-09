@@ -12,8 +12,6 @@ import {
 import { formatDate, formatTime } from '../features/dates';
 import { colors, fontSize, spacing } from './theme';
 
-// Pola formularzy: tekst, data/godzina i wybór jednej opcji. Każde ma etykietę i miejsce na błąd.
-
 function FieldError({ error }: { error?: string }) {
   return error ? (
     <Text style={styles.error} accessibilityLiveRegion="polite">
@@ -51,7 +49,6 @@ type DateTimeFieldProps = {
   error?: string;
 };
 
-/** iOS: wbudowany kompaktowy picker. Android: przycisk z wartością, który otwiera okno systemowe. */
 export function DateTimeField({ label, mode, value, onChange, maximumDate, error }: DateTimeFieldProps) {
   const text = mode === 'date' ? formatDate(value) : formatTime(value);
 
@@ -109,7 +106,6 @@ type ChipGroupProps<T extends string> = {
   error?: string;
 };
 
-/** Wybór jednej wartości z kilku: filtr, sortowanie, obowiązek w formularzu wykonania. */
 export function ChipGroup<T extends string>({ label, options, selected, onChange, error }: ChipGroupProps<T>) {
   return (
     <View style={styles.field}>

@@ -19,10 +19,6 @@ import { saveCompletion } from '../../features/completions/saveCompletion';
 import { useCompletion } from '../../features/completions/useCompletions';
 import { setFlash } from '../../lib/useFocusQuery';
 
-/**
- * Wspólny ekran dodawania (/completions/form, opcjonalnie ?choreId=...)
- * i edycji (/completions/form?id=...) wykonania.
- */
 export default function CompletionFormScreen() {
   const router = useRouter();
   const { id, choreId } = useLocalSearchParams<{ id?: string; choreId?: string }>();
@@ -52,7 +48,6 @@ export default function CompletionFormScreen() {
     content = <EditCompletion id={id} chores={chores.state.data} />;
   } else {
     const list = chores.state.data;
-    // Obowiązek z parametru trasy, a gdy jest tylko jeden, wybieramy go od razu.
     const preselected = list.some((c) => c.id === choreId)
       ? (choreId ?? null)
       : list.length === 1
@@ -132,7 +127,6 @@ function CompletionForm({ id, chores, initialValues, onSaved }: FormProps) {
   const [formError, setFormError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
-  /** Zmiana pola czyści jego błąd; zmiana obowiązku, daty lub godzin czyści też błędy konfliktów. */
   const update = <K extends keyof CompletionInput>(
     key: K,
     value: CompletionInput[K],
