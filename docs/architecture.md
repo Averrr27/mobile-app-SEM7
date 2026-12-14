@@ -7,41 +7,57 @@ Stan na laboratorium 3: pełny CRUD wykonań (encja główna karty), tworzenie, 
 ```text
 src/
 ├── app/                          ekrany i routing (Expo Router, routing oparty na plikach)
-│   ├── _layout.tsx               stos nawigacji, podłączenie bazy (SQLiteProvider)
-│   ├── index.tsx                 lista obowiązków: wyszukiwanie, sortowanie, termin
+│   ├── _layout.tsx               główny stos, podłączenie bazy (SQLiteProvider), formularze jako modale
+│   ├── (tabs)/
+│   │   ├── _layout.tsx           dolne zakładki (NativeTabs): Obowiązki, Wykonania
+│   │   ├── (home)/
+│   │   │   ├── _layout.tsx       stos z nagłówkiem zakładki
+│   │   │   └── index.tsx         lista obowiązków w sekcjach wg terminu, ukrywane wyszukiwanie i sortowanie
+│   │   └── history/
+│   │       ├── _layout.tsx       stos z nagłówkiem zakładki
+│   │       └── index.tsx         lista wykonań w sekcjach wg dnia, ukrywane filtry i sortowanie (/history)
 │   ├── chores/
-│   │   ├── form.tsx              dodawanie i edycja obowiązku (?id=...)
-│   │   └── [id].tsx              szczegóły, historia wykonań, termin, usuwanie
+│   │   ├── form.tsx              modal: dodawanie i edycja obowiązku (?id=...)
+│   │   └── [id].tsx              szczegóły, karta terminu, historia wykonań, edycja i usuwanie
 │   └── completions/
-│       ├── index.tsx             lista wykonań: filtr po obowiązku i okresie, sortowanie
-│       ├── form.tsx              dodawanie (?choreId=...) i edycja (?id=...) wykonania
-│       └── [id].tsx              szczegóły wykonania, usuwanie
+│       ├── form.tsx              modal: dodawanie (?choreId=...) i edycja (?id=...) wykonania
+│       └── [id].tsx              szczegóły wykonania, edycja i usuwanie
 ├── components/                   komponenty UI wielokrotnego użytku
 │   ├── ChoreListItem.tsx         wiersze list: ChoreListItem, CompletionListItem
+│   ├── Controls.tsx              SelectButton, SelectField, SearchField, ActiveFiltersBar, SectionHeader
+│   ├── DueInfo.tsx               StatusBadge (znacznik terminu), DueCard (karta terminu)
+│   ├── HeaderIconButton.tsx      przyciski nagłówka: ikona, tekst, grupa przycisków
+│   ├── OptionSheet.tsx           arkusz wyboru opcji wysuwany od dołu
 │   ├── PrimaryButton.tsx         przycisk, warianty: primary, secondary, danger
 │   ├── StateMessage.tsx          stany ekranu: StateMessage, LoadingView, Notice, DetailRow
-│   ├── TextField.tsx             pola formularzy: TextField, DateTimeField, ChipGroup
+│   ├── Stepper.tsx               pole liczbowe z przyciskami minus i plus
+│   ├── TextField.tsx             pola formularzy: TextField, DateTimeField
+│   ├── headerOptions.ts          wspólne opcje nagłówka stosu
 │   └── theme.ts                  kolory, odstępy, rozmiary tekstu
 ├── features/                     logika domenowa, bez UI i bez SQL
-│   ├── dates.ts                  dzień lokalny, dodawanie dni, formatowanie dat
+│   ├── dates.ts                  dzień lokalny, dodawanie dni, formatowanie dat, godzin i czasu trwania
 │   ├── chores/
 │   │   ├── types.ts              Chore, ChoreSummary
 │   │   ├── validation.ts         walidacja formularza obowiązku
-│   │   ├── rules.ts              termin kolejnego wykonania (BR-02), wyszukiwanie i sortowanie
+│   │   ├── rules.ts              termin kolejnego wykonania (BR-02), status terminu, sekcje listy, wyszukiwanie i sortowanie
 │   │   ├── saveChore.ts          saveChore (dodawanie/edycja), deleteChore (blokada BR-04)
 │   │   ├── useChores.ts          hooki odczytu
 │   │   └── format.ts             formatowanie interwału
 │   └── completions/
 │       ├── types.ts              Completion, CompletionWithChore, zapytanie listy
-│       ├── rules.ts              walidacja, konflikty BR-01, wartości startowe formularza
+│       ├── rules.ts              walidacja, konflikty BR-01, wartości startowe formularza, sekcje wg dnia
 │       ├── saveCompletion.ts     saveCompletion (dodawanie/edycja), deleteCompletion
 │       └── useCompletions.ts     hooki odczytu, opcje filtrów
-└── lib/                          dostęp do danych i infrastruktura
+├── lib/                          dostęp do danych i infrastruktura
     ├── db.ts                     nazwa bazy, migracja schematu
     ├── choreRepository.ts        SQL na tabeli chores
     ├── completionRepository.ts   SQL na tabeli completions
-    └── useFocusQuery.ts          odczyt z bazy przy wejściu na ekran, komunikat po operacji (setFlash)
+│   └── useFocusQuery.ts          odczyt z bazy przy wejściu na ekran, komunikat po operacji (setFlash)
+└── test/
+    └── fakeRepositories.ts       repozytoria w pamięci podstawiane w testach zamiast SQLite
 ```
+
+Testy jednostkowe (Jest, preset `jest-expo`) leżą obok testowanego kodu jako `*.test.ts` w `src/features`. Konfiguracja jest w `package.json` (klucz `jest`), a `jest.global-setup.js` ustawia strefę czasową Europe/Warsaw, żeby testy dat dawały ten sam wynik lokalnie i w CI. Workflow CI: `.github/workflows/ci.yml`.
 
 Liczbę plików ograniczyłem świadomie: formularz dodawania i edycji to jeden ekran z parametrem `id`, a drobne komponenty i funkcje są zgrupowane według roli (pola formularzy, stany ekranu, reguły jednej encji).
 
@@ -68,7 +84,7 @@ flowchart TD
 | Logika (`src/features`) | Walidacja, reguły BR-01..BR-04, termin kolejnego wykonania, wyszukiwanie i sortowanie obowiązków, nadanie UUID, zamiana błędu technicznego na komunikat | Nie zna wyglądu ekranu ani składni SQL |
 | Dostęp do danych (`src/lib`) | Schemat i migracje, zapytania, filtr i sortowanie wykonań w SQL, mapowanie `snake_case` na `camelCase` | Nie decyduje, czy dane są poprawne biznesowo |
 
-Reguły, które nie potrzebują bazy, są czystymi funkcjami: `validateChoreInput`, `validateCompletionInput`, `findCompletionConflicts`, `nextDueDate`, `filterAndSortChores`. Dzięki temu w laboratorium 4 można je testować w Jest bez emulatora.
+Reguły, które nie potrzebują bazy, są czystymi funkcjami: `validateChoreInput`, `validateCompletionInput`, `findCompletionConflicts`, `nextDueDate`, `filterAndSortChores`, `groupChoresByStatus`, `groupCompletionsByDay`. Dzięki temu w laboratorium 4 można je testować w Jest bez emulatora.
 
 ## 3. Model danych
 
@@ -100,7 +116,7 @@ erDiagram
 | Completion | `endAt` | `string` (ISO UTC) | `end_at TEXT` | Tak | Koniec wykonania |
 | Completion | `notes` | `string \| undefined` | `notes TEXT` | Nie | Uwagi |
 
-Pola wyliczane (nie są zapisywane w bazie): termin kolejnego wykonania obowiązku = lokalny dzień najpóźniejszego `startAt` + `intervalDays` (BR-02).
+Pola wyliczane (nie są zapisywane w bazie): termin kolejnego wykonania obowiązku = `startAt` najpóźniejszego wykonania + `intervalDays` dni kalendarzowych, z tą samą godziną lokalną; obowiązek bez wykonań ma status „Do wykonania” bez daty (BR-02).
 
 **Relacja:** Chore (1) do (N) Completion.
 
@@ -138,35 +154,35 @@ Przy edycji edytowany rekord jest pomijany przy sprawdzaniu konfliktów. Interpr
 
 ## 5. Nawigacja
 
-Expo Router, jeden stos ekranów. Trasy wynikają z plików w `src/app`.
+Expo Router. Główny stos zawiera dolne zakładki (`NativeTabs` z `expo-router/native-tabs`), ekrany szczegółów i formularze. Każda zakładka ma własny stos, bo natywne zakładki nie rysują nagłówka. Szczegóły otwierają się nad zakładkami, a formularze jako modale (`presentation: "modal"`).
 
 ```mermaid
 flowchart LR
-    CL["/<br/>Obowiązki"]
-    PL["/completions<br/>Wykonania"]
-    CF["/chores/form<br/>dodawanie / edycja (?id)"]
+    subgraph Tabs["Dolne zakładki"]
+        CL["/<br/>Obowiązki"]
+        PL["/history<br/>Wykonania"]
+    end
+    CF["/chores/form<br/>modal: dodawanie / edycja (?id)"]
     CD["/chores/[id]<br/>szczegóły"]
-    PF["/completions/form<br/>dodawanie (?choreId) / edycja (?id)"]
+    PF["/completions/form<br/>modal: dodawanie (?choreId) / edycja (?id)"]
     PD["/completions/[id]<br/>szczegóły"]
 
-    CL -->|"Wykonania"| PL
-    CL -->|"Dodaj obowiązek"| CF
+    CL -->|"+ w nagłówku"| CF
     CL -->|"stuknięcie"| CD
-    CF -->|"Zapisz nowy (replace)"| CD
-    CD -->|"Edytuj, Zapisz (back)"| CF
+    CD -->|"Edytuj"| CF
     CD -->|"Dodaj wykonanie"| PF
     CD -->|"historia"| PD
     CD -->|"Usuń (dismissTo /)"| CL
-    PL -->|"Dodaj wykonanie"| PF
+    PL -->|"+ w nagłówku"| PF
     PL -->|"stuknięcie"| PD
-    PF -->|"Zapisz nowe (replace)"| PD
-    PD -->|"Edytuj, Zapisz (back)"| PF
-    PD -->|"Pokaż obowiązek"| CD
+    PD -->|"Edytuj"| PF
+    PD -->|"nazwa obowiązku"| CD
     PD -->|"Usuń (back)"| PL
 ```
 
 - Do szczegółów i edycji przekazywany jest tylko `id`; ekran sam odczytuje rekord z bazy, więc nie pokaże nieaktualnej kopii danych.
-- Po dodaniu formularz jest zastępowany ekranem szczegółów (`router.replace`), więc „wstecz” nie wraca do wypełnionego formularza. Po edycji formularz się zamyka (`router.back`).
+- Formularz ma w nagłówku „Anuluj” i „Zapisz”. Po zapisie (dodanie lub edycja) modal się zamyka (`router.back`), a ekran pod spodem odświeża dane i pokazuje komunikat (`setFlash`).
+- Wyszukiwanie, sortowanie i filtry list są domyślnie ukryte i pokazują się po stuknięciu ikony w nagłówku. Gdy panel jest schowany, a filtr jest aktywny, nad listą widać pasek z podsumowaniem i przyciskiem „Wyczyść”.
 
 ## 6. Zarządzanie stanem i przepływ danych
 
