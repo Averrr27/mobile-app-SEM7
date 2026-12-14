@@ -32,8 +32,8 @@ export function describeDue(nextDue: Date | null, now: Date): string {
 export type ChoreSort = 'name-asc' | 'name-desc' | 'due-asc' | 'due-desc';
 
 export const CHORE_SORT_OPTIONS: { value: ChoreSort; label: string }[] = [
-  { value: 'name-asc', label: 'Nazwa A–Z' },
-  { value: 'name-desc', label: 'Nazwa Z–A' },
+  { value: 'name-asc', label: 'Nazwa A-Z' },
+  { value: 'name-desc', label: 'Nazwa Z-A' },
   { value: 'due-asc', label: 'Termin: najbliższy' },
   { value: 'due-desc', label: 'Termin: najdalszy' },
 ];
@@ -68,4 +68,43 @@ export function filterAndSortChores(
     }
     return direction * compareNames(a, b);
   });
+}
+
+export type ChoreStatus = 'overdue' | 'today' | 'upcoming' | 'new';
+
+export function choreStatus(nextDue: Date | null, now: Date): ChoreStatus {
+  if (nextDue === null) return 'new';
+  const days = calendarDaysBetween(now, nextDue);
+  if (days < 0) return 'overdue';
+  return days === 0 ? 'today' : 'upcoming';
+}
+
+export function shortDue(nextDue: Date | null, now: Date): string {
+  if (nextDue === null) return NO_COMPLETIONS_STATUS;
+  const days = calendarDaysBetween(now, nextDue);
+  if (days < 0) return `zaległe ${formatDays(-days)}`;
+  if (days === 0) return `dziś ${formatTime(nextDue)}`;
+  if (days === 1) return `jutro ${formatTime(nextDue)}`;
+  return `za ${formatDays(days)}`;
+}
+
+const STATUS_SECTIONS: { status: ChoreStatus; title: string }[] = [
+  { status: 'overdue', title: 'Zaległe' },
+  { status: 'today', title: 'Dziś' },
+  { status: 'upcoming', title: 'Nadchodzące' },
+  { status: 'new', title: 'Bez wykonań' },
+];
+
+export type ChoreSection = {
+  status: ChoreStatus;
+  title: string;
+  data: ChoreSummary[];
+};
+
+export function groupChoresByStatus(chores: ChoreSummary[], now: Date): ChoreSection[] {
+  return STATUS_SECTIONS.map(({ status, title }) => ({
+    status,
+    title,
+    data: chores.filter((chore) => choreStatus(chore.nextDueDate, now) === status),
+  })).filter((section) => section.data.length > 0);
 }

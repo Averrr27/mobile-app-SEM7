@@ -4,16 +4,17 @@ import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CompletionListItem } from '../../components/ChoreListItem';
+import { SectionHeader } from '../../components/Controls';
+import { DueCard } from '../../components/DueInfo';
 import { PrimaryButton } from '../../components/PrimaryButton';
-import { DetailRow, LoadingView, Notice, StateMessage } from '../../components/StateMessage';
+import { LoadingView, Notice, StateMessage } from '../../components/StateMessage';
 import { colors, fontSize, spacing } from '../../components/theme';
 import { formatInterval } from '../../features/chores/format';
-import { describeDue, nextDueDate } from '../../features/chores/rules';
+import { nextDueDate } from '../../features/chores/rules';
 import { deleteChore } from '../../features/chores/saveChore';
 import type { Chore } from '../../features/chores/types';
 import { useChore } from '../../features/chores/useChores';
 import { useCompletions } from '../../features/completions/useCompletions';
-import { formatRange } from '../../features/dates';
 import { setFlash, useFlashMessage } from '../../lib/useFocusQuery';
 
 export default function ChoreDetailsScreen() {
@@ -72,60 +73,63 @@ export default function ChoreDetailsScreen() {
   } else {
     const current = chore.state.data;
     const history = completions.state.data;
-    const last = history[0];
-    const nextDue = nextDueDate(last?.startAt ?? null, current.intervalDays);
+    const nextDue = nextDueDate(history[0]?.startAt ?? null, current.intervalDays);
 
     content = (
       <ScrollView contentContainerStyle={styles.content}>
         {flash ? <Notice message={flash} /> : null}
-        <DetailRow label="Nazwa" value={current.name} />
-        <DetailRow label="Interwał" value={formatInterval(current.intervalDays)} />
-        <DetailRow
-          label="Ostatnie wykonanie"
-          value={last ? formatRange(last.startAt, last.endAt) : 'Brak'}
-        />
-        <DetailRow label="Termin kolejnego wykonania" value={describeDue(nextDue, new Date())} />
-
-        <View style={styles.actions}>
-          <PrimaryButton
-            label="Dodaj wykonanie"
-            onPress={() =>
-              router.push({ pathname: '/completions/form', params: { choreId: current.id } })
-            }
-          />
-          <PrimaryButton
-            label="Edytuj obowiązek"
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/chores/form', params: { id: current.id } })}
-          />
+        <View style={styles.heading}>
+          <Text style={styles.name} accessibilityRole="header">
+            {current.name}
+          </Text>
+          <Text style={styles.muted}>{formatInterval(current.intervalDays)}</Text>
         </View>
 
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          Historia wykonań ({history.length})
-        </Text>
-        {history.length === 0 ? (
-          <Text style={styles.muted}>Brak wykonań tego obowiązku.</Text>
-        ) : (
-          history.map((completion) => (
-            <CompletionListItem
-              key={completion.id}
-              completion={completion}
-              showChoreName={false}
-              onPress={() =>
-                router.push({ pathname: '/completions/[id]', params: { id: completion.id } })
-              }
-            />
-          ))
-        )}
+        <DueCard nextDue={nextDue} now={new Date()} />
+        <PrimaryButton
+          label="Dodaj wykonanie"
+          onPress={() => router.push({ pathname: '/completions/form', params: { choreId: current.id } })}
+        />
 
-        <View style={styles.danger}>
+        <View>
+          <SectionHeader title="Historia" count={history.length} />
+          {history.length === 0 ? (
+            <Text style={styles.muted}>Brak wykonań tego obowiązku.</Text>
+          ) : (
+            <View style={styles.history}>
+              {history.map((completion) => (
+                <CompletionListItem
+                  key={completion.id}
+                  completion={completion}
+                  showChoreName={false}
+                  onPress={() =>
+                    router.push({ pathname: '/completions/[id]', params: { id: completion.id } })
+                  }
+                />
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.footer}>
           {deleteError ? <Notice tone="error" message={deleteError} /> : null}
-          <PrimaryButton
-            label={deleting ? 'Usuwanie...' : 'Usuń obowiązek'}
-            variant="danger"
-            disabled={deleting}
-            onPress={() => confirmDelete(current)}
-          />
+          <View style={styles.footerRow}>
+            <View style={styles.footerButton}>
+              <PrimaryButton
+                label="Edytuj"
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/chores/form', params: { id: current.id } })}
+              />
+            </View>
+            <View style={styles.footerButton}>
+              <PrimaryButton
+                label={deleting ? 'Usuwanie...' : 'Usuń'}
+                variant="danger"
+                disabled={deleting}
+                onPress={() => confirmDelete(current)}
+              />
+            </View>
+          </View>
         </View>
       </ScrollView>
     );
@@ -133,7 +137,7 @@ export default function ChoreDetailsScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: 'Szczegóły obowiązku' }} />
+      <Stack.Screen options={{ title: 'Obowiązek' }} />
       {content}
     </View>
   );
@@ -148,21 +152,30 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
-  actions: {
-    gap: spacing.sm,
+  heading: {
+    gap: spacing.xs,
   },
-  sectionTitle: {
-    marginTop: spacing.sm,
-    fontSize: fontSize.title,
-    fontWeight: '600',
+  name: {
+    fontSize: 26,
+    fontWeight: '700',
     color: colors.text,
   },
   muted: {
     fontSize: fontSize.body,
     color: colors.muted,
   },
-  danger: {
+  history: {
+    gap: spacing.sm,
+  },
+  footer: {
     marginTop: spacing.lg,
     gap: spacing.sm,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  footerButton: {
+    flex: 1,
   },
 });

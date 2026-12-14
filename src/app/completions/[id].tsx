@@ -1,7 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { DetailRow, LoadingView, Notice, StateMessage } from '../../components/StateMessage';
@@ -9,7 +10,7 @@ import { colors, spacing } from '../../components/theme';
 import { deleteCompletion } from '../../features/completions/saveCompletion';
 import type { CompletionWithChore } from '../../features/completions/types';
 import { useCompletion } from '../../features/completions/useCompletions';
-import { formatRange } from '../../features/dates';
+import { formatDate, formatDuration, formatRange, formatTimeRange } from '../../features/dates';
 import { setFlash, useFlashMessage } from '../../lib/useFocusQuery';
 
 export default function CompletionDetailsScreen() {
@@ -62,7 +63,7 @@ export default function CompletionDetailsScreen() {
       <StateMessage
         message="Nie znaleziono wykonania."
         actionLabel="Wróć do listy"
-        onAction={() => router.dismissTo('/completions')}
+        onAction={() => router.dismissTo('/history')}
       />
     );
   } else {
@@ -70,32 +71,46 @@ export default function CompletionDetailsScreen() {
     content = (
       <ScrollView contentContainerStyle={styles.content}>
         {flash ? <Notice message={flash} /> : null}
-        <DetailRow label="Obowiązek" value={completion.choreName} />
-        <DetailRow label="Kiedy" value={formatRange(completion.startAt, completion.endAt)} />
-        <DetailRow label="Uwagi" value={completion.notes ?? 'Brak'} />
-        <View style={styles.actions}>
-          <PrimaryButton
-            label="Edytuj wykonanie"
-            onPress={() =>
-              router.push({ pathname: '/completions/form', params: { id: completion.id } })
-            }
-          />
-          <PrimaryButton
-            label="Pokaż obowiązek"
-            variant="secondary"
-            onPress={() =>
-              router.push({ pathname: '/chores/[id]', params: { id: completion.choreId } })
-            }
-          />
+        <Pressable
+          accessibilityRole="link"
+          accessibilityHint="Otwiera szczegóły obowiązku"
+          onPress={() => router.push({ pathname: '/chores/[id]', params: { id: completion.choreId } })}
+          style={({ pressed }) => [styles.chore, pressed && styles.pressed]}
+        >
+          <Text style={styles.choreName} numberOfLines={2}>
+            {completion.choreName}
+          </Text>
+          <Ionicons name="chevron-forward" size={22} color={colors.primary} />
+        </Pressable>
+
+        <View style={styles.details}>
+          <DetailRow label="Data" value={formatDate(new Date(completion.startAt))} />
+          <DetailRow label="Godziny" value={formatTimeRange(completion.startAt, completion.endAt)} />
+          <DetailRow label="Czas trwania" value={formatDuration(completion.startAt, completion.endAt)} />
+          <DetailRow label="Uwagi" value={completion.notes ?? 'Brak'} />
         </View>
-        <View style={styles.danger}>
+
+        <View style={styles.footer}>
           {deleteError ? <Notice tone="error" message={deleteError} /> : null}
-          <PrimaryButton
-            label={deleting ? 'Usuwanie...' : 'Usuń wykonanie'}
-            variant="danger"
-            disabled={deleting}
-            onPress={() => confirmDelete(completion)}
-          />
+          <View style={styles.footerRow}>
+            <View style={styles.footerButton}>
+              <PrimaryButton
+                label="Edytuj"
+                variant="secondary"
+                onPress={() =>
+                  router.push({ pathname: '/completions/form', params: { id: completion.id } })
+                }
+              />
+            </View>
+            <View style={styles.footerButton}>
+              <PrimaryButton
+                label={deleting ? 'Usuwanie...' : 'Usuń'}
+                variant="danger"
+                disabled={deleting}
+                onPress={() => confirmDelete(completion)}
+              />
+            </View>
+          </View>
         </View>
       </ScrollView>
     );
@@ -103,7 +118,7 @@ export default function CompletionDetailsScreen() {
 
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: 'Szczegóły wykonania' }} />
+      <Stack.Screen options={{ title: 'Wykonanie' }} />
       {content}
     </View>
   );
@@ -118,11 +133,35 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
-  actions: {
-    gap: spacing.sm,
+  chore: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
-  danger: {
+  pressed: {
+    opacity: 0.6,
+  },
+  choreName: {
+    flexShrink: 1,
+    fontSize: 26,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  details: {
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  footer: {
     marginTop: spacing.lg,
     gap: spacing.sm,
+  },
+  footerRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  footerButton: {
+    flex: 1,
   },
 });

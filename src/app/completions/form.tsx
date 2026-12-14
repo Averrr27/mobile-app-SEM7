@@ -1,11 +1,13 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
-import { PrimaryButton } from '../../components/PrimaryButton';
+import { SelectField } from '../../components/Controls';
+import { HeaderTextButton } from '../../components/HeaderIconButton';
+import { OptionSheet } from '../../components/OptionSheet';
 import { LoadingView, Notice, StateMessage } from '../../components/StateMessage';
-import { ChipGroup, DateTimeField, TextField } from '../../components/TextField';
+import { DateTimeField, TextField } from '../../components/TextField';
 import { colors, spacing } from '../../components/theme';
 import type { Chore } from '../../features/chores/types';
 import { useChores } from '../../features/chores/useChores';
@@ -58,9 +60,9 @@ export default function CompletionFormScreen() {
         id={null}
         chores={list}
         initialValues={defaultCompletionInput(new Date(), preselected)}
-        onSaved={(completionId) => {
-          setFlash('Zapisano wykonanie.');
-          router.replace({ pathname: '/completions/[id]', params: { id: completionId } });
+        onSaved={() => {
+          setFlash('Dodano wykonanie.');
+          router.back();
         }}
       />
     );
@@ -68,7 +70,12 @@ export default function CompletionFormScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: id ? 'Edycja wykonania' : 'Nowe wykonanie' }} />
+      <Stack.Screen
+        options={{
+          title: id ? 'Edycja wykonania' : 'Nowe wykonanie',
+          headerLeft: () => <HeaderTextButton label="Anuluj" onPress={() => router.back()} />,
+        }}
+      />
       {content}
     </>
   );
@@ -96,7 +103,7 @@ function EditCompletion({ id, chores }: { id: string; chores: Chore[] }) {
       <StateMessage
         message="Nie znaleziono wykonania."
         actionLabel="Wróć do listy"
-        onAction={() => router.dismissTo('/completions')}
+        onAction={() => router.dismissTo('/history')}
       />
     );
   }
@@ -117,7 +124,7 @@ type FormProps = {
   id: string | null;
   chores: Chore[];
   initialValues: CompletionInput;
-  onSaved: (completionId: string) => void;
+  onSaved: () => void;
 };
 
 function CompletionForm({ id, chores, initialValues, onSaved }: FormProps) {
@@ -126,6 +133,7 @@ function CompletionForm({ id, chores, initialValues, onSaved }: FormProps) {
   const [errors, setErrors] = useState<CompletionErrors>({});
   const [formError, setFormError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const [choreSheetOpen, setChoreSheetOpen] = useState(false);
 
   const update = <K extends keyof CompletionInput>(
     key: K,
@@ -145,7 +153,7 @@ function CompletionForm({ id, chores, initialValues, onSaved }: FormProps) {
     setFormError(undefined);
     const result = await saveCompletion(db, values, id);
     if (result.ok) {
-      onSaved(result.completion.id);
+      onSaved();
       return;
     }
     setErrors(result.errors);
@@ -154,18 +162,32 @@ function CompletionForm({ id, chores, initialValues, onSaved }: FormProps) {
   };
 
   const choreOptions = chores.map((chore) => ({ value: chore.id, label: chore.name }));
+  const selectedChore = chores.find((chore) => chore.id === values.choreId);
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <HeaderTextButton
+              label={saving ? 'Zapisywanie...' : 'Zapisz'}
+              bold
+              disabled={saving}
+              onPress={handleSave}
+            />
+          ),
+        }}
+      />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ChipGroup
+        {formError ? <Notice tone="error" message={formError} /> : null}
+        <SelectField
           label="Obowiązek"
-          options={choreOptions}
-          selected={values.choreId}
-          onChange={(choreId) => update('choreId', choreId, ['choreId', 'date', 'time'])}
+          value={selectedChore?.name ?? null}
+          placeholder="Wybierz obowiązek"
+          onPress={() => setChoreSheetOpen(true)}
           error={errors.choreId}
         />
         <DateTimeField
@@ -176,19 +198,25 @@ function CompletionForm({ id, chores, initialValues, onSaved }: FormProps) {
           onChange={(date) => update('date', date, ['date', 'time'])}
           error={errors.date}
         />
-        <DateTimeField
-          label="Początek"
-          mode="time"
-          value={values.startTime}
-          onChange={(time) => update('startTime', time, ['date', 'time'])}
-        />
-        <DateTimeField
-          label="Koniec"
-          mode="time"
-          value={values.endTime}
-          onChange={(time) => update('endTime', time, ['date', 'time'])}
-          error={errors.time}
-        />
+        <View style={styles.row}>
+          <View style={styles.half}>
+            <DateTimeField
+              label="Początek"
+              mode="time"
+              value={values.startTime}
+              onChange={(time) => update('startTime', time, ['date', 'time'])}
+            />
+          </View>
+          <View style={styles.half}>
+            <DateTimeField
+              label="Koniec"
+              mode="time"
+              value={values.endTime}
+              onChange={(time) => update('endTime', time, ['date', 'time'])}
+            />
+          </View>
+        </View>
+        {errors.time ? <Notice tone="error" message={errors.time} /> : null}
         <TextField
           label="Uwagi (opcjonalnie)"
           placeholder="np. zabrakło worków"
@@ -198,13 +226,15 @@ function CompletionForm({ id, chores, initialValues, onSaved }: FormProps) {
           multiline
           textAlignVertical="top"
         />
-        {formError ? <Notice tone="error" message={formError} /> : null}
-        <PrimaryButton
-          label={saving ? 'Zapisywanie...' : 'Zapisz'}
-          onPress={handleSave}
-          disabled={saving}
-        />
       </ScrollView>
+      <OptionSheet
+        visible={choreSheetOpen}
+        title="Obowiązek"
+        options={choreOptions}
+        selected={values.choreId}
+        onSelect={(choreId) => update('choreId', choreId, ['choreId', 'date', 'time'])}
+        onClose={() => setChoreSheetOpen(false)}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -217,5 +247,12 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.md,
     gap: spacing.md,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  half: {
+    flex: 1,
   },
 });

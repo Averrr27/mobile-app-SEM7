@@ -9,6 +9,11 @@ export const colors = {
   danger: '#c62828',
   successBackground: '#e6f4ea',
   successText: '#1e6b34',
+  dangerBackground: '#fdecea',
+  warningBackground: '#fff4e0',
+  warningText: '#8a5300',
+  primaryBackground: '#e8f0fd',
+  backdrop: 'rgba(0, 0, 0, 0.35)',
 };
 
 export const spacing = {

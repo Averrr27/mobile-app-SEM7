@@ -98,44 +98,6 @@ export function DateTimeField({ label, mode, value, onChange, maximumDate, error
   );
 }
 
-type ChipGroupProps<T extends string> = {
-  label: string;
-  options: { value: T; label: string }[];
-  selected: T | null;
-  onChange: (value: T) => void;
-  error?: string;
-};
-
-export function ChipGroup<T extends string>({ label, options, selected, onChange, error }: ChipGroupProps<T>) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={label}>
-        {options.map((option) => {
-          const isSelected = option.value === selected;
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: isSelected }}
-              onPress={() => onChange(option.value)}
-              style={({ pressed }) => [
-                styles.chip,
-                isSelected && styles.chipSelected,
-                error ? styles.inputError : null,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.value, isSelected && styles.chipTextSelected]}>{option.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <FieldError error={error} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   field: {
     gap: spacing.xs,
@@ -170,28 +132,6 @@ const styles = StyleSheet.create({
   value: {
     fontSize: fontSize.body,
     color: colors.text,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-  },
-  chipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  chipTextSelected: {
-    color: colors.onPrimary,
-    fontWeight: '600',
   },
   error: {
     fontSize: fontSize.body,

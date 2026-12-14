@@ -1,5 +1,7 @@
 import {
+  calendarDaysBetween,
   combineDateAndTime,
+  formatDate,
   formatRange,
   isSameLocalDay,
   isValidDate,
@@ -143,4 +145,35 @@ export function completionToInput(completion: Completion): CompletionInput {
     endTime: new Date(completion.endAt),
     notes: completion.notes ?? '',
   };
+}
+
+export type CompletionDaySection = {
+  key: string;
+  title: string;
+  data: CompletionWithChore[];
+};
+
+export function dayTitle(day: Date, now: Date): string {
+  const diff = calendarDaysBetween(day, now);
+  if (diff === 0) return 'Dziś';
+  if (diff === 1) return 'Wczoraj';
+  return formatDate(day);
+}
+
+export function groupCompletionsByDay(
+  completions: CompletionWithChore[],
+  now: Date,
+): CompletionDaySection[] {
+  const sections: CompletionDaySection[] = [];
+  for (const completion of completions) {
+    const day = new Date(completion.startAt);
+    const key = formatDate(day);
+    const last = sections[sections.length - 1];
+    if (last && last.key === key) {
+      last.data.push(completion);
+    } else {
+      sections.push({ key, title: dayTitle(day, now), data: [completion] });
+    }
+  }
+  return sections;
 }

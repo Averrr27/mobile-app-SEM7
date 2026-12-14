@@ -67,7 +67,22 @@ export function formatRange(startIso: string, endIso: string): string {
   const start = new Date(startIso);
   const end = new Date(endIso);
   const endText = isSameLocalDay(start, end) ? formatTime(end) : `${formatDate(end)} ${formatTime(end)}`;
-  return `${formatDate(start)}, ${formatTime(start)}–${endText}`;
+  return `${formatDate(start)}, ${formatTime(start)}-${endText}`;
+}
+
+export function formatTimeRange(startIso: string, endIso: string): string {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  const endText = isSameLocalDay(start, end) ? formatTime(end) : `${formatDate(end)} ${formatTime(end)}`;
+  return `${formatTime(start)}-${endText}`;
+}
+
+export function formatDuration(startIso: string, endIso: string): string {
+  const minutes = Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
 export function formatDays(days: number): string {

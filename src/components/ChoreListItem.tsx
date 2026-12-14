@@ -1,10 +1,12 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatInterval } from '../features/chores/format';
-import { describeDue, isOverdue } from '../features/chores/rules';
+import { describeDue } from '../features/chores/rules';
 import type { ChoreSummary } from '../features/chores/types';
 import type { CompletionWithChore } from '../features/completions/types';
-import { formatRange } from '../features/dates';
+import { formatDate, formatTimeRange } from '../features/dates';
+import { StatusBadge } from './DueInfo';
 import { colors, fontSize, spacing } from './theme';
 
 type ChoreProps = {
@@ -15,22 +17,22 @@ type ChoreProps = {
 
 export function ChoreListItem({ chore, today, onPress }: ChoreProps) {
   const interval = formatInterval(chore.intervalDays);
-  const due = describeDue(chore.nextDueDate, today);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${chore.name}, ${interval}, termin: ${due}`}
+      accessibilityLabel={`${chore.name}, ${interval}, termin: ${describeDue(chore.nextDueDate, today)}`}
       accessibilityHint="Otwiera szczegóły obowiązku"
       onPress={onPress}
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}
     >
-      <Text style={styles.title} numberOfLines={2}>
-        {chore.name}
-      </Text>
-      <Text style={styles.meta}>{interval}</Text>
-      <Text style={[styles.meta, isOverdue(chore.nextDueDate, today) && styles.overdue]}>
-        Termin: {due}
-      </Text>
+      <View style={styles.text}>
+        <Text style={styles.title} numberOfLines={1}>
+          {chore.name}
+        </Text>
+        <Text style={styles.meta}>{interval}</Text>
+      </View>
+      <StatusBadge nextDue={chore.nextDueDate} now={today} />
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   );
 }
@@ -42,52 +44,62 @@ type CompletionProps = {
 };
 
 export function CompletionListItem({ completion, onPress, showChoreName = true }: CompletionProps) {
-  const range = formatRange(completion.startAt, completion.endAt);
+  const time = formatTimeRange(completion.startAt, completion.endAt);
+  const title = showChoreName ? completion.choreName : formatDate(new Date(completion.startAt));
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={showChoreName ? `${completion.choreName}, ${range}` : range}
+      accessibilityLabel={`${title}, ${time}`}
       accessibilityHint="Otwiera szczegóły wykonania"
       onPress={onPress}
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}
     >
-      <Text style={styles.title} numberOfLines={2}>
-        {showChoreName ? completion.choreName : range}
-      </Text>
-      {showChoreName ? <Text style={styles.meta}>{range}</Text> : null}
-      {completion.notes ? (
-        <Text style={styles.meta} numberOfLines={1}>
-          {completion.notes}
+      <View style={styles.text}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
         </Text>
-      ) : null}
+        {completion.notes ? (
+          <Text style={styles.meta} numberOfLines={1}>
+            {completion.notes}
+          </Text>
+        ) : null}
+      </View>
+      <Text style={styles.time}>{time}</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   item: {
-    minHeight: 56,
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.surface,
-    justifyContent: 'center',
-    gap: spacing.xs,
   },
   pressed: {
     opacity: 0.7,
   },
+  text: {
+    flex: 1,
+    gap: 2,
+  },
   title: {
-    fontSize: fontSize.title,
+    fontSize: fontSize.body + 1,
     fontWeight: '600',
     color: colors.text,
   },
   meta: {
-    fontSize: fontSize.body,
+    fontSize: 14,
     color: colors.muted,
   },
-  overdue: {
-    color: colors.danger,
-    fontWeight: '600',
+  time: {
+    fontSize: fontSize.body,
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
   },
 });

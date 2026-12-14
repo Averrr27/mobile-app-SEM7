@@ -3,8 +3,9 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 
-import { PrimaryButton } from '../../components/PrimaryButton';
+import { HeaderTextButton } from '../../components/HeaderIconButton';
 import { LoadingView, Notice, StateMessage } from '../../components/StateMessage';
+import { Stepper } from '../../components/Stepper';
 import { TextField } from '../../components/TextField';
 import { colors, spacing } from '../../components/theme';
 import { saveChore } from '../../features/chores/saveChore';
@@ -12,22 +13,29 @@ import { useChore } from '../../features/chores/useChores';
 import type { ChoreErrors, ChoreInput } from '../../features/chores/validation';
 import { setFlash } from '../../lib/useFocusQuery';
 
+const DEFAULT_INTERVAL = '7';
+
 export default function ChoreFormScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
 
   return (
     <>
-      <Stack.Screen options={{ title: id ? 'Edycja obowiązku' : 'Nowy obowiązek' }} />
+      <Stack.Screen
+        options={{
+          title: id ? 'Edycja obowiązku' : 'Nowy obowiązek',
+          headerLeft: () => <HeaderTextButton label="Anuluj" onPress={() => router.back()} />,
+        }}
+      />
       {id ? (
         <EditChore id={id} />
       ) : (
         <ChoreForm
           id={null}
-          initialValues={{ name: '', intervalDays: '' }}
-          onSaved={(choreId) => {
-            setFlash('Zapisano obowiązek.');
-            router.replace({ pathname: '/chores/[id]', params: { id: choreId } });
+          initialValues={{ name: '', intervalDays: DEFAULT_INTERVAL }}
+          onSaved={(name) => {
+            setFlash(`Dodano obowiązek „${name}”.`);
+            router.back();
           }}
         />
       )}
@@ -76,7 +84,7 @@ function EditChore({ id }: { id: string }) {
 type FormProps = {
   id: string | null;
   initialValues: ChoreInput;
-  onSaved: (choreId: string) => void;
+  onSaved: (name: string) => void;
 };
 
 function ChoreForm({ id, initialValues, onSaved }: FormProps) {
@@ -92,7 +100,7 @@ function ChoreForm({ id, initialValues, onSaved }: FormProps) {
     setFormError(undefined);
     const result = await saveChore(db, { name, intervalDays }, id);
     if (result.ok) {
-      onSaved(result.chore.id);
+      onSaved(result.chore.name);
       return;
     }
     setErrors(result.errors);
@@ -105,7 +113,20 @@ function ChoreForm({ id, initialValues, onSaved }: FormProps) {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <HeaderTextButton
+              label={saving ? 'Zapisywanie...' : 'Zapisz'}
+              bold
+              disabled={saving}
+              onPress={handleSave}
+            />
+          ),
+        }}
+      />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {formError ? <Notice tone="error" message={formError} /> : null}
         <TextField
           label="Nazwa"
           placeholder="np. Odkurzanie"
@@ -116,24 +137,17 @@ function ChoreForm({ id, initialValues, onSaved }: FormProps) {
           }}
           error={errors.name}
           autoFocus={id === null}
-          returnKeyType="next"
+          returnKeyType="done"
         />
-        <TextField
-          label="Interwał (dni)"
-          placeholder="np. 7"
+        <Stepper
+          label="Powtarzaj co"
+          suffix="dni"
           value={intervalDays}
-          onChangeText={(text) => {
-            setIntervalDays(text);
+          onChange={(value) => {
+            setIntervalDays(value);
             setErrors((prev) => ({ ...prev, intervalDays: undefined }));
           }}
           error={errors.intervalDays}
-          keyboardType="number-pad"
-        />
-        {formError ? <Notice tone="error" message={formError} /> : null}
-        <PrimaryButton
-          label={saving ? 'Zapisywanie...' : 'Zapisz'}
-          onPress={handleSave}
-          disabled={saving}
         />
       </ScrollView>
     </KeyboardAvoidingView>
@@ -147,6 +161,6 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.md,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
 });
