@@ -139,8 +139,8 @@ Karta definiuje wykonanie z polem `data: date` i regułą „nie można dodać d
 
 | Reguła | Zakres | Komunikat |
 | --- | --- | --- |
-| BR-01 z karty | Dwa wykonania **tego samego obowiązku** nie mogą zaczynać się w tym samym dniu lokalnym | „„Odkurzanie” ma już wykonanie w tym dniu (02.12.2026, 08:00–08:45).” |
-| Rozszerzenie projektu | Żadne dwa wykonania nie mogą się nakładać w czasie, przedziały półotwarte `[startAt, endAt)` | „To wykonanie nakłada się na: Odkurzanie (02.12.2026, 08:00–08:45).” |
+| BR-01 z karty | Dwa wykonania **tego samego obowiązku** nie mogą zaczynać się w tym samym dniu lokalnym | „„Odkurzanie” ma już wykonanie w tym dniu (02.12.2026, 08:00-08:45).” |
+| Rozszerzenie projektu | Żadne dwa wykonania nie mogą się nakładać w czasie, przedziały półotwarte `[startAt, endAt)` | „To wykonanie nakłada się na: Odkurzanie (02.12.2026, 08:00-08:45).” |
 
 Przy edycji edytowany rekord jest pomijany przy sprawdzaniu konfliktów. Interpretację należy potwierdzić z prowadzącym.
 
