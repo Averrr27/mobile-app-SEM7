@@ -27,7 +27,7 @@ export function Stepper({ label, value, onChange, min = 1, suffix, error }: Prop
       <View style={[styles.row, error ? styles.rowError : null]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Zmniejsz"
+          accessibilityLabel={`Zmniejsz: ${label}`}
           disabled={current !== null && current <= min}
           onPress={() => step(-1)}
           style={({ pressed }) => [
@@ -51,7 +51,7 @@ export function Stepper({ label, value, onChange, min = 1, suffix, error }: Prop
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Zwiększ"
+          accessibilityLabel={`Zwiększ: ${label}`}
           onPress={() => step(1)}
           style={({ pressed }) => [styles.button, pressed && styles.dimmed]}
         >
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.inputBorder,
     borderRadius: 8,
   },
   rowError: {

@@ -5,9 +5,9 @@ import { colors, fontSize, spacing } from './theme';
 
 const TONES: Record<ChoreStatus, { background: string; text: string }> = {
   overdue: { background: colors.dangerBackground, text: colors.danger },
-  today: { background: colors.warningBackground, text: colors.warningText },
-  upcoming: { background: colors.surface, text: colors.muted },
-  new: { background: colors.primaryBackground, text: colors.primary },
+  today: { background: colors.todayBackground, text: colors.todayText },
+  upcoming: { background: colors.upcomingBackground, text: colors.upcomingText },
+  new: { background: colors.newBackground, text: colors.newText },
 };
 
 export function StatusBadge({ nextDue, now }: { nextDue: Date | null; now: Date }) {

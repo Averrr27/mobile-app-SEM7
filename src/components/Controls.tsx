@@ -91,7 +91,7 @@ export function SearchField({ value, placeholder, onChangeText, autoFocus }: Sea
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Wyczyść wyszukiwanie"
-          hitSlop={8}
+          hitSlop={13}
           onPress={() => onChangeText('')}
         >
           <Ionicons name="close-circle" size={18} color={colors.muted} />
@@ -113,7 +113,12 @@ export function ActiveFiltersBar({ summary, onClear }: ActiveFiltersBarProps) {
       <Text style={styles.activeText} numberOfLines={1}>
         {summary}
       </Text>
-      <Pressable accessibilityRole="button" hitSlop={8} onPress={onClear}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Wyczyść filtry"
+        onPress={onClear}
+        style={styles.clearButton}
+      >
         <Text style={styles.clear}>Wyczyść</Text>
       </Pressable>
     </View>
@@ -138,7 +143,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.inputBorder,
     backgroundColor: colors.background,
   },
   selectActive: {
@@ -176,7 +181,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.inputBorder,
     borderRadius: 8,
   },
   fieldBoxError: {
@@ -213,14 +218,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
     backgroundColor: colors.primaryBackground,
   },
   activeText: {
     flex: 1,
     fontSize: fontSize.body,
     color: colors.text,
+  },
+  clearButton: {
+    minHeight: 44,
+    paddingHorizontal: spacing.sm,
+    justifyContent: 'center',
   },
   clear: {
     fontSize: fontSize.body,

@@ -39,7 +39,12 @@ export function OptionSheet<T extends string>({
             <Text style={styles.title} accessibilityRole="header">
               {title}
             </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Zamknij" hitSlop={8} onPress={onClose}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zamknij"
+              onPress={onClose}
+              style={styles.close}
+            >
               <Ionicons name="close" size={24} color={colors.muted} />
             </Pressable>
           </View>
@@ -103,6 +108,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: spacing.md,
+  },
+  close: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
     fontSize: fontSize.title,
